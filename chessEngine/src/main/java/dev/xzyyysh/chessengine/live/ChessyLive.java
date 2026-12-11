@@ -890,7 +890,7 @@ public final class ChessyLive {
 
     private static Object previousPosition(Object position, String current) {
         try {
-            Method history = position.getClass().getMethod("h");
+            Method history = position.getClass().getMethod("i");
             Object value = history.invoke(position);
             if (!(value instanceof List)) {
                 return null;

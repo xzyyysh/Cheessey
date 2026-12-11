@@ -24,7 +24,7 @@
 
 **Launcher**
 
-- Loads Chess.com 4.10.33 (280151; the supported version may change between loader releases) in an isolated `:chessy` process.
+- Loads Chess.com 4.10.36 (280171; the supported version may change between loader releases) in an isolated `:chessy` process.
 - Keeps the guest session and data between restarts.
 - Blocks ads and telemetry.
 - Includes a built-in update checker.
@@ -38,7 +38,7 @@
 
 ## Get Started
 
-1. Install the required Chess.com version (`4.10.33-googleplay`, `280151`) on an `arm64-v8a` device.
+1. Install the required Chess.com version (`4.10.36-googleplay`, `280171`) on an `arm64-v8a` device.
 2. Download the latest Cheessey Loader APK:
 
    [Download the latest release](https://github.com/xzyyysh/Cheessey/releases/latest)
@@ -58,7 +58,7 @@ If Launch crashes, report it on [GitHub Issues](https://github.com/xzyyysh/Chees
 
 - Android 9 or newer (`minSdk 28`).
 - `arm64-v8a` device. Other ABIs are not supported.
-- Chess.com Android `4.10.33-googleplay` (`versionCode 280151`) installed.
+- Chess.com Android `4.10.36-googleplay` (`versionCode 280171`) installed.
 - Permission to install APKs from unknown sources for the update checker.
 
 ### Development
