@@ -1,131 +1,90 @@
 package dev.xzyyysh.chessengine.live;
 
 import android.app.Activity;
-import android.view.View;
-import android.view.ViewGroup;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.List;
 
 import dev.xzyyysh.chessengine.CheesseyInit;
 
 public final class ChessyBoard {
 
-    private static final String BOARD_VIEW = "com.chess.chessboard.view.ChessBoardView";
-    private static final String BOARD_DEPS = "com.chess.chessboard.view.ChessBoardView$a";
+    private static final String MOVE = "com.chess.chessboard.n";
+    private static final String MOVE_BASE = "com.chess.chessboard.l";
+    private static final String POSITION = "com.chess.chessboard.variants.e";
     private static final String SQUARE_FACTORY = "com.chess.chessboard.s$a";
     private static final String SQUARE = "com.chess.chessboard.s";
-    private static final String DEPENDENCIES = "getDependencies$cbview_release";
-    private static final String INPUT = "com.chess.chessboard.vm.a";
+    private static final String STATE = "getState";
 
     private static volatile String lastStage;
 
     private ChessyBoard() {
     }
 
-    public static boolean play(Activity activity, String move) {
-        if (activity == null || move == null || move.length() < 4) {
+    public static boolean play(Activity activity, Object model, String move) {
+        if (activity == null || model == null || move == null || move.length() < 4) {
             return false;
         }
+        if (move.length() > 4) {
+            return missing("promotion " + move);
+        }
         try {
-            View board = board(activity.getWindow().getDecorView());
-            if (board == null || !board.isShown()) {
-                return missing("board");
-            }
-            ClassLoader loader = board.getClass().getClassLoader();
-            Object input = input(board, loader);
-            if (input == null) {
-                return missing("handler");
-            }
-            Class<?> squareType = loader.loadClass(SQUARE);
-            Method tap = tap(input.getClass(), squareType);
-            if (tap == null) {
-                return missing("tap on " + input.getClass().getName());
-            }
-            Field selection = selection(input.getClass(), squareType);
-            Field[] coordinates = coordinates(input.getClass());
-            if (selection == null || coordinates == null) {
-                return missing("state on " + input.getClass().getName());
+            ClassLoader loader = model.getClass().getClassLoader();
+            Object state = call(model, STATE);
+            Object position = state == null ? null : call(state, "getPosition");
+            if (position == null) {
+                return missing("position");
             }
             Object from = square(loader, move.charAt(0), move.charAt(1));
             Object to = square(loader, move.charAt(2), move.charAt(3));
             if (from == null || to == null) {
                 return missing("square");
             }
-            tap.setAccessible(true);
-            selection.setAccessible(true);
-            selection.set(input, from);
-            for (Field coordinate : coordinates) {
-                coordinate.setAccessible(true);
-                coordinate.setFloat(input, 0f);
+            Class<?> squareType = loader.loadClass(SQUARE);
+            Object value = loader.loadClass(MOVE).getConstructor(squareType, squareType)
+                    .newInstance(from, to);
+            Method apply = apply(model.getClass(), loader.loadClass(MOVE_BASE),
+                    loader.loadClass(POSITION));
+            if (apply == null) {
+                return missing("apply on " + model.getClass().getName());
             }
-            return (Boolean) tap.invoke(input, to, 0f, 0f);
+            apply.setAccessible(true);
+            apply.invoke(model, value, position, false, false);
+            return true;
         } catch (Throwable throwable) {
-            CheesseyInit.e("board input failed", throwable);
+            CheesseyInit.e("board move failed " + move, throwable);
             return false;
         }
     }
 
-    private static Field selection(Class<?> type, Class<?> square) {
-        for (Class<?> current = type; current != null && current != Object.class;
-             current = current.getSuperclass()) {
-            for (Field field : current.getDeclaredFields()) {
-                if (field.getType() == square) {
-                    return field;
-                }
-            }
-        }
-        return null;
-    }
-
-    private static Field[] coordinates(Class<?> type) {
-        List<Field> found = new ArrayList<>();
-        for (Class<?> current = type; current != null && current != Object.class;
-             current = current.getSuperclass()) {
-            for (Field field : current.getDeclaredFields()) {
-                if (field.getType() == float.class) {
-                    found.add(field);
-                }
-            }
-        }
-        return found.size() == 2 ? new Field[]{found.get(0), found.get(1)} : null;
-    }
-
-    private static boolean missing(String stage) {
-        if (!stage.equals(lastStage)) {
-            lastStage = stage;
-            CheesseyInit.w("board input unavailable: " + stage);
-        }
-        return false;
-    }
-
-    private static Object input(View board, ClassLoader loader) throws Exception {
-        Object dependencies = board.getClass().getMethod(DEPENDENCIES).invoke(board);
-        if (dependencies == null) {
-            return null;
-        }
-        for (Method method : loader.loadClass(BOARD_DEPS).getMethods()) {
-            if (method.getParameterCount() == 0 && INPUT.equals(method.getReturnType().getName())) {
-                return method.invoke(dependencies);
-            }
-        }
-        return null;
-    }
-
-    private static Method tap(Class<?> type, Class<?> square) {
+    private static Method apply(Class<?> type, Class<?> move, Class<?> position) {
         for (Class<?> current = type; current != null && current != Object.class;
              current = current.getSuperclass()) {
             for (Method method : current.getDeclaredMethods()) {
-                if (method.getReturnType() != boolean.class) {
+                if (method.getReturnType() != void.class) {
                     continue;
                 }
                 Class<?>[] types = method.getParameterTypes();
-                if (types.length == 3 && types[0] == square && types[1] == float.class
-                        && types[2] == float.class) {
+                if (types.length == 4 && types[0] == move && types[1] == position
+                        && types[2] == boolean.class && types[3] == boolean.class) {
                     return method;
                 }
+            }
+        }
+        return null;
+    }
+
+    private static Object call(Object target, String name) {
+        for (Class<?> current = target.getClass(); current != null && current != Object.class;
+             current = current.getSuperclass()) {
+            try {
+                Method method = current.getDeclaredMethod(name);
+                method.setAccessible(true);
+                return method.invoke(target);
+            } catch (NoSuchMethodException ignored) {
+                continue;
+            } catch (Throwable throwable) {
+                return null;
             }
         }
         return null;
@@ -171,38 +130,11 @@ public final class ChessyBoard {
         return (int) constant.getClass().getMethod("a").invoke(constant);
     }
 
-    private static View board(View root) {
-        List<View> found = new ArrayList<>();
-        boards(root, found);
-        View best = null;
-        int area = 0;
-        for (View view : found) {
-            if (!view.isShown()) {
-                continue;
-            }
-            int size = view.getWidth() * view.getHeight();
-            if (size > area) {
-                area = size;
-                best = view;
-            }
+    private static boolean missing(String stage) {
+        if (!stage.equals(lastStage)) {
+            lastStage = stage;
+            CheesseyInit.w("board input unavailable: " + stage);
         }
-        return best == null && found.isEmpty() ? null : (best == null ? found.get(0) : best);
-    }
-
-    private static void boards(View root, List<View> found) {
-        if (root == null) {
-            return;
-        }
-        String name = root.getClass().getName();
-        if (name.equals(BOARD_VIEW) || name.endsWith(".ChessBoardView")) {
-            found.add(root);
-            return;
-        }
-        if (root instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) root;
-            for (int index = 0; index < group.getChildCount(); index++) {
-                boards(group.getChildAt(index), found);
-            }
-        }
+        return false;
     }
 }

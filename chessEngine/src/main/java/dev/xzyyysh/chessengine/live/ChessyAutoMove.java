@@ -48,7 +48,7 @@ public final class ChessyAutoMove {
         if (!ChessySettings.active().autoMove() || activity.isFinishing()) {
             return;
         }
-        if (!ChessyBoard.play(activity, move)) {
+        if (!ChessyBoard.play(activity, ChessyLive.board(), move)) {
             if (!warned) {
                 warned = true;
                 CheesseyInit.e("auto move input unavailable " + activity.getClass().getName());
