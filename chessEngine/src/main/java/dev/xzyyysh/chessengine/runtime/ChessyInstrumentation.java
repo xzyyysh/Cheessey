@@ -3,8 +3,9 @@ package dev.xzyyysh.chessengine.runtime;
 import android.app.Activity;
 import android.app.Application;
 import android.app.Instrumentation;
+import android.app.UiAutomation;
+import android.content.ComponentName;
 import android.content.Context;
-import android.content.ContextWrapper;
 import android.content.Intent;
 import android.view.View;
 import android.view.ViewTreeObserver;
@@ -18,7 +19,6 @@ import android.util.TypedValue;
 import android.view.Window;
 
 import java.lang.ref.WeakReference;
-import java.lang.reflect.Field;
 
 import dev.xzyyysh.chessengine.Cheessey;
 import dev.xzyyysh.chessengine.boot.ChessyWatchdog;
@@ -33,35 +33,40 @@ public class ChessyInstrumentation extends Instrumentation {
     private final ChessyPackage chessyPackage;
     private volatile WeakReference<Activity> splash;
 
-    private static final String[] STATE_FIELDS = {
-            "mThread", "mAppContext", "mInstrContext", "mComponent",
-            "mUiAutomationConnection", "mMessageQueue", "mProfiler", "mRestrictedProfiler"
-    };
-
     public ChessyInstrumentation(Instrumentation base, ChessyContext chessyContext, ChessyPackage chessyPackage) {
         this.base = base;
         this.chessyContext = chessyContext;
         this.chessyPackage = chessyPackage;
-        copyState(base);
     }
 
-    private void copyState(Instrumentation source) {
-        for (String name : STATE_FIELDS) {
-            Class<?> current = Instrumentation.class;
-            while (current != null) {
-                try {
-                    Field field = current.getDeclaredField(name);
-                    field.setAccessible(true);
-                    field.set(this, field.get(source));
-                    break;
-                } catch (NoSuchFieldException ignored) {
-                    current = current.getSuperclass();
-                } catch (Throwable throwable) {
-                    Cheessey.e("cannot copy instrumentation field " + name, throwable);
-                    break;
-                }
-            }
-        }
+    @Override
+    public Context getContext() {
+        return base.getContext();
+    }
+
+    @Override
+    public Context getTargetContext() {
+        return base.getTargetContext();
+    }
+
+    @Override
+    public ComponentName getComponentName() {
+        return base.getComponentName();
+    }
+
+    @Override
+    public String getProcessName() {
+        return base.getProcessName();
+    }
+
+    @Override
+    public UiAutomation getUiAutomation() {
+        return base.getUiAutomation();
+    }
+
+    @Override
+    public UiAutomation getUiAutomation(int flags) {
+        return base.getUiAutomation(flags);
     }
 
     @Override
@@ -246,8 +251,6 @@ public class ChessyInstrumentation extends Instrumentation {
         try {
             Resources.Theme theme = activity.getTheme();
             theme.applyStyle(info.theme, true);
-            writeField(activity, "mTheme", theme);
-            writeField(activity, "mThemeResource", info.theme);
             applyWindowBackground(activity, theme);
             applyBars(activity);
             Cheessey.i("activity theme applied " + Integer.toHexString(info.theme)
@@ -367,21 +370,4 @@ public class ChessyInstrumentation extends Instrumentation {
         }
     }
 
-    private static boolean writeField(Object target, String name, Object value) {
-        Class<?> current = target.getClass();
-        while (current != null) {
-            try {
-                Field field = current.getDeclaredField(name);
-                field.setAccessible(true);
-                field.set(target, value);
-                return true;
-            } catch (NoSuchFieldException ignored) {
-                current = current.getSuperclass();
-            } catch (Throwable throwable) {
-                Cheessey.e("cannot write " + name, throwable);
-                return false;
-            }
-        }
-        return false;
-    }
 }
