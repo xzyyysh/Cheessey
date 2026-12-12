@@ -214,6 +214,7 @@ public final class ChessyGui {
 
         Switch enable = panel.findViewById(R.id.chessy_gui_enable);
         CheckBox suggestions = panel.findViewById(R.id.chessy_gui_arrows);
+        CheckBox autoMove = panel.findViewById(R.id.chessy_gui_automove);
         CheckBox auto = panel.findViewById(R.id.chessy_gui_auto);
         CheckBox humanize = panel.findViewById(R.id.chessy_gui_humanize);
         Button presetPrev = panel.findViewById(R.id.chessy_gui_preset_prev);
@@ -222,6 +223,8 @@ public final class ChessyGui {
         Button close = panel.findViewById(R.id.chessy_gui_close);
         SeekBar depth = panel.findViewById(R.id.chessy_gui_depth);
         TextView depthValue = panel.findViewById(R.id.chessy_gui_depth_value);
+        SeekBar delay = panel.findViewById(R.id.chessy_gui_delay);
+        TextView delayValue = panel.findViewById(R.id.chessy_gui_delay_value);
 
         enable.setOnCheckedChangeListener((buttonView, checked) -> {
             ChessySettings settings = ChessySettings.active();
@@ -239,6 +242,22 @@ public final class ChessyGui {
             save(host, settings.enabled(), checked, settings.depth(), settings.humanize(),
                     settings.preset(), settings.arrows());
             updateAnalyze(analyze, auto, checked, manualBusy(ChessyLive.status()));
+        });
+        autoMove.setOnCheckedChangeListener((view, checked) -> saveAutoMove(host, checked));
+        delay.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                delayValue.setText(delayText(host, delayMs(progress)));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
+                saveDelay(host, delayMs(bar.getProgress()));
+            }
         });
         humanize.setOnCheckedChangeListener((view, checked) -> {
             ChessySettings settings = ChessySettings.active();
@@ -562,13 +581,19 @@ public final class ChessyGui {
         ChessySettings settings = ChessySettings.active();
         Switch enable = panel.findViewById(R.id.chessy_gui_enable);
         CheckBox suggestions = panel.findViewById(R.id.chessy_gui_arrows);
+        CheckBox autoMove = panel.findViewById(R.id.chessy_gui_automove);
         CheckBox auto = panel.findViewById(R.id.chessy_gui_auto);
         CheckBox humanize = panel.findViewById(R.id.chessy_gui_humanize);
         Button analyze = panel.findViewById(R.id.chessy_gui_analyze);
         SeekBar depth = panel.findViewById(R.id.chessy_gui_depth);
         TextView depthValue = panel.findViewById(R.id.chessy_gui_depth_value);
+        SeekBar delay = panel.findViewById(R.id.chessy_gui_delay);
+        TextView delayValue = panel.findViewById(R.id.chessy_gui_delay_value);
         enable.setChecked(settings.enabled());
         suggestions.setChecked(settings.arrows() > ChessySettings.MIN_ARROWS);
+        autoMove.setChecked(settings.autoMove());
+        delay.setProgress(delayProgress(settings.autoMoveDelay()));
+        delayValue.setText(delayText(host, settings.autoMoveDelay()));
         auto.setChecked(settings.autoRun());
         humanize.setChecked(settings.humanize());
         updateAnalyze(analyze, auto, settings.autoRun(), manualBusy(ChessyLive.status()));
@@ -655,8 +680,39 @@ public final class ChessyGui {
         ChessySettings settings = ChessySettings.active();
         ChessySettings next = ChessySettings.of(enabled, settings.overlay(), autoRun, depth,
                 settings.threads(), settings.hash(), settings.arrowColor(), settings.arrowScale(),
-                humanize, preset, settings.humanTime(), arrows);
+                humanize, preset, settings.humanTime(), arrows, settings.autoMove(),
+                settings.autoMoveDelay());
         next.save(CheesseyPaths.of(host).getRoot());
+    }
+
+    private static void saveAutoMove(Context host, boolean autoMove) {
+        ChessySettings settings = ChessySettings.active();
+        ChessySettings.of(settings.enabled(), settings.overlay(), settings.autoRun(), settings.depth(),
+                settings.threads(), settings.hash(), settings.arrowColor(), settings.arrowScale(),
+                settings.humanize(), settings.preset(), settings.humanTime(), settings.arrows(),
+                autoMove, settings.autoMoveDelay()).save(CheesseyPaths.of(host).getRoot());
+    }
+
+    private static void saveDelay(Context host, int delay) {
+        ChessySettings settings = ChessySettings.active();
+        ChessySettings.of(settings.enabled(), settings.overlay(), settings.autoRun(), settings.depth(),
+                settings.threads(), settings.hash(), settings.arrowColor(), settings.arrowScale(),
+                settings.humanize(), settings.preset(), settings.humanTime(), settings.arrows(),
+                settings.autoMove(), delay).save(CheesseyPaths.of(host).getRoot());
+    }
+
+    private static int delayMs(int progress) {
+        return ChessySettings.MIN_DELAY + progress * 1000;
+    }
+
+    private static int delayProgress(int delay) {
+        int progress = (delay - ChessySettings.MIN_DELAY) / 1000;
+        int max = (ChessySettings.MAX_DELAY - ChessySettings.MIN_DELAY) / 1000;
+        return progress < 0 ? 0 : (progress > max ? max : progress);
+    }
+
+    private static String delayText(Context host, int delay) {
+        return text(host, R.string.chessy_gui_delay_value, delay / 1000, (delay % 1000) / 100);
     }
 
     private static void note(Context host, String message) {
