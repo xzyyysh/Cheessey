@@ -17,9 +17,8 @@ public final class ChessyBoard {
     private static final String BOARD_DEPS = "com.chess.chessboard.view.ChessBoardView$a";
     private static final String SQUARE_FACTORY = "com.chess.chessboard.s$a";
     private static final String SQUARE = "com.chess.chessboard.s";
-    private static final String TAP = "c";
     private static final String DEPENDENCIES = "getDependencies$cbview_release";
-    private static final String INPUT = "K0";
+    private static final String INPUT = "com.chess.chessboard.vm.a";
 
     private ChessyBoard() {
     }
@@ -34,11 +33,7 @@ public final class ChessyBoard {
                 return false;
             }
             ClassLoader loader = board.getClass().getClassLoader();
-            Object dependencies = board.getClass().getMethod(DEPENDENCIES).invoke(board);
-            if (dependencies == null) {
-                return false;
-            }
-            Object input = loader.loadClass(BOARD_DEPS).getMethod(INPUT).invoke(dependencies);
+            Object input = input(board, loader);
             if (input == null) {
                 return false;
             }
@@ -61,11 +56,24 @@ public final class ChessyBoard {
         }
     }
 
+    private static Object input(View board, ClassLoader loader) throws Exception {
+        Object dependencies = board.getClass().getMethod(DEPENDENCIES).invoke(board);
+        if (dependencies == null) {
+            return null;
+        }
+        for (Method method : loader.loadClass(BOARD_DEPS).getMethods()) {
+            if (method.getParameterCount() == 0 && INPUT.equals(method.getReturnType().getName())) {
+                return method.invoke(dependencies);
+            }
+        }
+        return null;
+    }
+
     private static Method tap(Class<?> type, Class<?> square) {
         for (Class<?> current = type; current != null && current != Object.class;
              current = current.getSuperclass()) {
             for (Method method : current.getDeclaredMethods()) {
-                if (!TAP.equals(method.getName()) || method.getReturnType() != boolean.class) {
+                if (method.getReturnType() != boolean.class) {
                     continue;
                 }
                 Class<?>[] types = method.getParameterTypes();
