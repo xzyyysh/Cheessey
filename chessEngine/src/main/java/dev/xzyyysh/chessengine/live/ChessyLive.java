@@ -59,6 +59,7 @@ public final class ChessyLive {
     private static volatile List<String> lastArrows;
     private static volatile String lastError;
     private static volatile Object lastBoard;
+    private static volatile String lastEp;
 
     private static volatile int lastCp;
     private static volatile int lastMate;
@@ -896,7 +897,10 @@ public final class ChessyLive {
             return null;
         }
         String square = origin.charAt(0) + Integer.toString((fromRank + toRank) / 2);
-        CheesseyInit.d("live ep=" + square + " previous=" + before);
+        if (!square.equals(lastEp)) {
+            lastEp = square;
+            CheesseyInit.d("live ep=" + square + " previous=" + before);
+        }
         return square;
     }
 

@@ -50,10 +50,30 @@ public final class ChessyBoard {
             }
             apply.setAccessible(true);
             apply.invoke(model, value, position, false, false);
+            notify(model, value, loader.loadClass(MOVE_BASE));
             return true;
         } catch (Throwable throwable) {
             CheesseyInit.e("board move failed " + move, throwable);
             return false;
+        }
+    }
+
+    private static void notify(Object model, Object move, Class<?> moveType) {
+        for (Class<?> current = model.getClass(); current != null && current != Object.class;
+             current = current.getSuperclass()) {
+            for (Method method : current.getDeclaredMethods()) {
+                Class<?>[] types = method.getParameterTypes();
+                if (method.getReturnType() == void.class && types.length == 1
+                        && types[0] == moveType) {
+                    try {
+                        method.setAccessible(true);
+                        method.invoke(model, move);
+                    } catch (Throwable throwable) {
+                        CheesseyInit.e("board notify failed", throwable);
+                    }
+                    return;
+                }
+            }
         }
     }
 
