@@ -20,6 +20,8 @@ public final class ChessyBoard {
     private static final String DEPENDENCIES = "getDependencies$cbview_release";
     private static final String INPUT = "com.chess.chessboard.vm.a";
 
+    private static volatile String lastStage;
+
     private ChessyBoard() {
     }
 
@@ -30,21 +32,21 @@ public final class ChessyBoard {
         try {
             View board = board(activity.getWindow().getDecorView());
             if (board == null || !board.isShown()) {
-                return false;
+                return missing("board");
             }
             ClassLoader loader = board.getClass().getClassLoader();
             Object input = input(board, loader);
             if (input == null) {
-                return false;
+                return missing("handler");
             }
             Method tap = tap(input.getClass(), loader.loadClass(SQUARE));
             if (tap == null) {
-                return false;
+                return missing("tap on " + input.getClass().getName());
             }
             Object from = square(loader, move.charAt(0), move.charAt(1));
             Object to = square(loader, move.charAt(2), move.charAt(3));
             if (from == null || to == null) {
-                return false;
+                return missing("square");
             }
             tap.setAccessible(true);
             tap.invoke(input, from, 0f, 0f);
@@ -54,6 +56,14 @@ public final class ChessyBoard {
             CheesseyInit.e("board input failed", throwable);
             return false;
         }
+    }
+
+    private static boolean missing(String stage) {
+        if (!stage.equals(lastStage)) {
+            lastStage = stage;
+            CheesseyInit.w("board input unavailable: " + stage);
+        }
+        return false;
     }
 
     private static Object input(View board, ClassLoader loader) throws Exception {
@@ -93,18 +103,18 @@ public final class ChessyBoard {
             int fileIndex = file - 'a';
             int rankIndex = rank - '1';
             Object square = create.invoke(null, fileIndex, rankIndex, false);
-            if (matches(square, fileIndex, rankIndex)) {
+            if (matches(square, fileIndex + 1, rankIndex + 1)) {
                 return square;
             }
             Object reversed = create.invoke(null, 7 - fileIndex, 7 - rankIndex, false);
-            return matches(reversed, fileIndex, rankIndex) ? reversed : null;
+            return matches(reversed, 8 - fileIndex, 8 - rankIndex) ? reversed : null;
         } catch (Throwable throwable) {
             CheesseyInit.e("board square failed " + file + rank, throwable);
             return null;
         }
     }
 
-    private static boolean matches(Object square, int fileIndex, int rankIndex) {
+    private static boolean matches(Object square, int column, int row) {
         if (square == null) {
             return false;
         }
@@ -113,7 +123,7 @@ public final class ChessyBoard {
             Field rank = square.getClass().getField("b");
             Object fileValue = file.get(square);
             Object rankValue = rank.get(square);
-            return value(fileValue) == fileIndex && value(rankValue) == rankIndex;
+            return value(fileValue) == column && value(rankValue) == row;
         } catch (Throwable throwable) {
             return false;
         }
