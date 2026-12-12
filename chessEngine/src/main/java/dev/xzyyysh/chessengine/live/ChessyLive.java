@@ -95,10 +95,6 @@ public final class ChessyLive {
         return target != null;
     }
 
-    static String currentFen() {
-        return lastFen;
-    }
-
     public static Status status() {
         return new Status(lastFen, lastBest, lastLine, lastError, lastCp, lastMate,
                 lastDepth, lastPlayerTurn, analyzing);
