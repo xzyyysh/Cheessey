@@ -12,6 +12,9 @@ public final class ChessyBoard {
     private static final String MOVE = "com.chess.chessboard.n";
     private static final String MOVE_BASE = "com.chess.chessboard.l";
     private static final String POSITION = "com.chess.chessboard.variants.e";
+    private static final String POSITION_INDEX = "com.chess.chessboard.variants.PositionExtKt";
+    private static final String VERIFICATION = "com.chess.chessboard.vm.movesinput.MoveVerification";
+    private static final String VERIFICATION_TYPE = "com.chess.chessboard.vm.movesinput.f0";
     private static final String SQUARE_FACTORY = "com.chess.chessboard.s$a";
     private static final String SQUARE = "com.chess.chessboard.s";
     private static final String STATE = "getState";
@@ -43,14 +46,17 @@ public final class ChessyBoard {
             Class<?> squareType = loader.loadClass(SQUARE);
             Object value = loader.loadClass(MOVE).getConstructor(squareType, squareType)
                     .newInstance(from, to);
-            Method apply = apply(model.getClass(), loader.loadClass(MOVE_BASE),
-                    loader.loadClass(POSITION));
-            if (apply == null) {
-                return missing("apply on " + model.getClass().getName());
+            Class<?> verification = loader.loadClass(VERIFICATION);
+            Method submit = submit(model.getClass(), loader.loadClass(MOVE_BASE), verification);
+            if (submit == null) {
+                return missing("submit on " + model.getClass().getName());
             }
-            apply.setAccessible(true);
-            apply.invoke(model, value, position, false, false);
-            notify(model, value, loader.loadClass(MOVE_BASE));
+            int index = (Integer) loader.loadClass(POSITION_INDEX)
+                    .getMethod("e", loader.loadClass(POSITION)).invoke(null, position);
+            Object check = loader.loadClass(VERIFICATION_TYPE).getConstructor(int.class)
+                    .newInstance(index);
+            submit.setAccessible(true);
+            submit.invoke(model, value, check, false);
             return true;
         } catch (Throwable throwable) {
             CheesseyInit.e("board move failed " + move, throwable);
@@ -58,26 +64,7 @@ public final class ChessyBoard {
         }
     }
 
-    private static void notify(Object model, Object move, Class<?> moveType) {
-        for (Class<?> current = model.getClass(); current != null && current != Object.class;
-             current = current.getSuperclass()) {
-            for (Method method : current.getDeclaredMethods()) {
-                Class<?>[] types = method.getParameterTypes();
-                if (method.getReturnType() == void.class && types.length == 1
-                        && types[0] == moveType) {
-                    try {
-                        method.setAccessible(true);
-                        method.invoke(model, move);
-                    } catch (Throwable throwable) {
-                        CheesseyInit.e("board notify failed", throwable);
-                    }
-                    return;
-                }
-            }
-        }
-    }
-
-    private static Method apply(Class<?> type, Class<?> move, Class<?> position) {
+    private static Method submit(Class<?> type, Class<?> move, Class<?> verification) {
         for (Class<?> current = type; current != null && current != Object.class;
              current = current.getSuperclass()) {
             for (Method method : current.getDeclaredMethods()) {
@@ -85,8 +72,8 @@ public final class ChessyBoard {
                     continue;
                 }
                 Class<?>[] types = method.getParameterTypes();
-                if (types.length == 4 && types[0] == move && types[1] == position
-                        && types[2] == boolean.class && types[3] == boolean.class) {
+                if (types.length == 3 && types[0] == move && types[1] == verification
+                        && types[2] == boolean.class) {
                     return method;
                 }
             }
