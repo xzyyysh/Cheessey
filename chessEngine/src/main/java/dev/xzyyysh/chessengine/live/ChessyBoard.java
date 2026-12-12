@@ -39,9 +39,15 @@ public final class ChessyBoard {
             if (input == null) {
                 return missing("handler");
             }
-            Method tap = tap(input.getClass(), loader.loadClass(SQUARE));
+            Class<?> squareType = loader.loadClass(SQUARE);
+            Method tap = tap(input.getClass(), squareType);
             if (tap == null) {
                 return missing("tap on " + input.getClass().getName());
+            }
+            Field selection = selection(input.getClass(), squareType);
+            Field[] coordinates = coordinates(input.getClass());
+            if (selection == null || coordinates == null) {
+                return missing("state on " + input.getClass().getName());
             }
             Object from = square(loader, move.charAt(0), move.charAt(1));
             Object to = square(loader, move.charAt(2), move.charAt(3));
@@ -49,13 +55,42 @@ public final class ChessyBoard {
                 return missing("square");
             }
             tap.setAccessible(true);
-            tap.invoke(input, from, 0f, 0f);
-            tap.invoke(input, to, 0f, 0f);
-            return true;
+            selection.setAccessible(true);
+            selection.set(input, from);
+            for (Field coordinate : coordinates) {
+                coordinate.setAccessible(true);
+                coordinate.setFloat(input, 0f);
+            }
+            return (Boolean) tap.invoke(input, to, 0f, 0f);
         } catch (Throwable throwable) {
             CheesseyInit.e("board input failed", throwable);
             return false;
         }
+    }
+
+    private static Field selection(Class<?> type, Class<?> square) {
+        for (Class<?> current = type; current != null && current != Object.class;
+             current = current.getSuperclass()) {
+            for (Field field : current.getDeclaredFields()) {
+                if (field.getType() == square) {
+                    return field;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Field[] coordinates(Class<?> type) {
+        List<Field> found = new ArrayList<>();
+        for (Class<?> current = type; current != null && current != Object.class;
+             current = current.getSuperclass()) {
+            for (Field field : current.getDeclaredFields()) {
+                if (field.getType() == float.class) {
+                    found.add(field);
+                }
+            }
+        }
+        return found.size() == 2 ? new Field[]{found.get(0), found.get(1)} : null;
     }
 
     private static boolean missing(String stage) {
