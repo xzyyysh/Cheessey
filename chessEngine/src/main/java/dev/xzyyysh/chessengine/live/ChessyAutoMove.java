@@ -49,7 +49,11 @@ public final class ChessyAutoMove {
         if (!ChessySettings.active().autoMove() || activity.isFinishing()) {
             return;
         }
-        if (!ChessyOverlay.play(activity, move)) {
+        String input = ChessyBoard.play(activity, move) ? "board" : null;
+        if (input == null && ChessyOverlay.play(activity, move)) {
+            input = "touch";
+        }
+        if (input == null) {
             if (!warned) {
                 warned = true;
                 CheesseyInit.e("auto move board not ready " + activity.getClass().getName());
@@ -57,7 +61,7 @@ public final class ChessyAutoMove {
             return;
         }
         sentFen = fen;
-        CheesseyInit.i("auto move " + move + " fen=" + fen);
+        CheesseyInit.i("auto move " + move + " input=" + input + " fen=" + fen);
         MAIN.postDelayed(() -> retry(activity, fen, move), RETRY_MS);
     }
 

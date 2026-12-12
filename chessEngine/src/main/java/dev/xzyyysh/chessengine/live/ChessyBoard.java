@@ -1,0 +1,152 @@
+package dev.xzyyysh.chessengine.live;
+
+import android.app.Activity;
+import android.view.View;
+import android.view.ViewGroup;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+
+import dev.xzyyysh.chessengine.CheesseyInit;
+
+public final class ChessyBoard {
+
+    private static final String BOARD_VIEW = "com.chess.chessboard.view.ChessBoardView";
+    private static final String BOARD_DEPS = "com.chess.chessboard.view.ChessBoardView$a";
+    private static final String SQUARE_FACTORY = "com.chess.chessboard.s$a";
+    private static final String SQUARE = "com.chess.chessboard.s";
+    private static final String TAP = "c";
+    private static final String DEPENDENCIES = "getDependencies$cbview_release";
+    private static final String INPUT = "K0";
+
+    private ChessyBoard() {
+    }
+
+    public static boolean play(Activity activity, String move) {
+        if (activity == null || move == null || move.length() < 4) {
+            return false;
+        }
+        try {
+            View board = board(activity.getWindow().getDecorView());
+            if (board == null || !board.isShown()) {
+                return false;
+            }
+            ClassLoader loader = board.getClass().getClassLoader();
+            Object dependencies = board.getClass().getMethod(DEPENDENCIES).invoke(board);
+            if (dependencies == null) {
+                return false;
+            }
+            Object input = loader.loadClass(BOARD_DEPS).getMethod(INPUT).invoke(dependencies);
+            if (input == null) {
+                return false;
+            }
+            Method tap = tap(input.getClass(), loader.loadClass(SQUARE));
+            if (tap == null) {
+                return false;
+            }
+            Object from = square(loader, move.charAt(0), move.charAt(1));
+            Object to = square(loader, move.charAt(2), move.charAt(3));
+            if (from == null || to == null) {
+                return false;
+            }
+            tap.setAccessible(true);
+            tap.invoke(input, from, 0f, 0f);
+            tap.invoke(input, to, 0f, 0f);
+            return true;
+        } catch (Throwable throwable) {
+            CheesseyInit.e("board input failed", throwable);
+            return false;
+        }
+    }
+
+    private static Method tap(Class<?> type, Class<?> square) {
+        for (Class<?> current = type; current != null && current != Object.class;
+             current = current.getSuperclass()) {
+            for (Method method : current.getDeclaredMethods()) {
+                if (!TAP.equals(method.getName()) || method.getReturnType() != boolean.class) {
+                    continue;
+                }
+                Class<?>[] types = method.getParameterTypes();
+                if (types.length == 3 && types[0] == square && types[1] == float.class
+                        && types[2] == float.class) {
+                    return method;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Object square(ClassLoader loader, char file, char rank) {
+        try {
+            Class<?> factory = loader.loadClass(SQUARE_FACTORY);
+            Method create = factory.getMethod("a", int.class, int.class, boolean.class);
+            int fileIndex = file - 'a';
+            int rankIndex = rank - '1';
+            Object square = create.invoke(null, fileIndex, rankIndex, false);
+            if (matches(square, fileIndex, rankIndex)) {
+                return square;
+            }
+            Object reversed = create.invoke(null, 7 - fileIndex, 7 - rankIndex, false);
+            return matches(reversed, fileIndex, rankIndex) ? reversed : null;
+        } catch (Throwable throwable) {
+            CheesseyInit.e("board square failed " + file + rank, throwable);
+            return null;
+        }
+    }
+
+    private static boolean matches(Object square, int fileIndex, int rankIndex) {
+        if (square == null) {
+            return false;
+        }
+        try {
+            Field file = square.getClass().getField("a");
+            Field rank = square.getClass().getField("b");
+            Object fileValue = file.get(square);
+            Object rankValue = rank.get(square);
+            return value(fileValue) == fileIndex && value(rankValue) == rankIndex;
+        } catch (Throwable throwable) {
+            return false;
+        }
+    }
+
+    private static int value(Object constant) throws Exception {
+        return (int) constant.getClass().getMethod("a").invoke(constant);
+    }
+
+    private static View board(View root) {
+        List<View> found = new ArrayList<>();
+        boards(root, found);
+        View best = null;
+        int area = 0;
+        for (View view : found) {
+            if (!view.isShown()) {
+                continue;
+            }
+            int size = view.getWidth() * view.getHeight();
+            if (size > area) {
+                area = size;
+                best = view;
+            }
+        }
+        return best == null && found.isEmpty() ? null : (best == null ? found.get(0) : best);
+    }
+
+    private static void boards(View root, List<View> found) {
+        if (root == null) {
+            return;
+        }
+        String name = root.getClass().getName();
+        if (name.equals(BOARD_VIEW) || name.endsWith(".ChessBoardView")) {
+            found.add(root);
+            return;
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                boards(group.getChildAt(index), found);
+            }
+        }
+    }
+}
