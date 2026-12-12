@@ -20,7 +20,7 @@ public final class ChessySettings {
     public static final int MAX_HUMAN_TIME = 8000;
     public static final int MIN_ARROWS = 1;
     public static final int MAX_ARROWS = 3;
-    public static final int MIN_DELAY = 1000;
+    public static final int MIN_DELAY = 0;
     public static final int MAX_DELAY = 10000;
 
     private static final String KEY_ENABLED = "enabled";
@@ -51,7 +51,7 @@ public final class ChessySettings {
     private static final int DEFAULT_HUMAN_TIME = 0;
     private static final int DEFAULT_ARROWS = MIN_ARROWS;
     private static final boolean DEFAULT_AUTO_MOVE = false;
-    private static final int DEFAULT_AUTO_MOVE_DELAY = MIN_DELAY;
+    private static final int DEFAULT_AUTO_MOVE_DELAY = 1000;
 
     private static volatile ChessySettings active = new ChessySettings(DEFAULT_ENABLED,
             DEFAULT_OVERLAY, DEFAULT_AUTO_RUN, DEFAULT_DEPTH, DEFAULT_THREADS, DEFAULT_HASH,

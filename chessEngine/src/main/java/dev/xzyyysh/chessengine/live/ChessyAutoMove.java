@@ -9,6 +9,7 @@ import dev.xzyyysh.chessengine.ChessySettings;
 
 public final class ChessyAutoMove {
 
+    private static final long RETRY_MS = 900L;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private static volatile String pendingFen;
@@ -48,14 +49,29 @@ public final class ChessyAutoMove {
         if (!ChessySettings.active().autoMove() || activity.isFinishing()) {
             return;
         }
-        if (!ChessyBoard.play(activity, ChessyLive.board(), move)) {
+        if (!ChessyOverlay.play(activity, move)) {
             if (!warned) {
                 warned = true;
-                CheesseyInit.e("auto move input unavailable " + activity.getClass().getName());
+                CheesseyInit.e("auto move board not ready " + activity.getClass().getName());
             }
             return;
         }
         sentFen = fen;
         CheesseyInit.i("auto move " + move + " fen=" + fen);
+        MAIN.postDelayed(() -> retry(activity, fen, move), RETRY_MS);
+    }
+
+    private static void retry(Activity activity, String fen, String move) {
+        if (!ChessySettings.active().autoMove() || activity.isFinishing()) {
+            return;
+        }
+        String current = ChessyLive.currentFen();
+        if (current == null || !current.equals(fen)) {
+            return;
+        }
+        CheesseyInit.w("auto move retry as taps " + move);
+        if (!ChessyOverlay.tap(activity, move)) {
+            CheesseyInit.e("auto move taps failed " + move);
+        }
     }
 }

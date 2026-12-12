@@ -58,7 +58,6 @@ public final class ChessyLive {
     private static volatile String lastLine;
     private static volatile List<String> lastArrows;
     private static volatile String lastError;
-    private static volatile Object lastBoard;
     private static volatile String lastEp;
 
     private static volatile int lastCp;
@@ -97,8 +96,8 @@ public final class ChessyLive {
         return target != null;
     }
 
-    static Object board() {
-        return lastBoard;
+    static String currentFen() {
+        return lastFen;
     }
 
     public static Status status() {
@@ -587,7 +586,6 @@ public final class ChessyLive {
             return;
         }
         if (isBoardModel(value)) {
-            lastBoard = value;
             Object boardState = invoke(value, "getState");
             Object boardPosition = boardState == null ? null : invoke(boardState, "getPosition");
             if (isPosition(boardPosition)) {

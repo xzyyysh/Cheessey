@@ -702,12 +702,12 @@ public final class ChessyGui {
     }
 
     private static int delayMs(int progress) {
-        return ChessySettings.MIN_DELAY + progress * 1000;
+        return progress * 1000;
     }
 
     private static int delayProgress(int delay) {
-        int progress = (delay - ChessySettings.MIN_DELAY) / 1000;
-        int max = (ChessySettings.MAX_DELAY - ChessySettings.MIN_DELAY) / 1000;
+        int progress = delay / 1000;
+        int max = ChessySettings.MAX_DELAY / 1000;
         return progress < 0 ? 0 : (progress > max ? max : progress);
     }
 
