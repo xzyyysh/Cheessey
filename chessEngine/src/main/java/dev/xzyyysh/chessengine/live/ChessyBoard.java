@@ -102,12 +102,15 @@ public final class ChessyBoard {
             Method create = factory.getMethod("a", int.class, int.class, boolean.class);
             int fileIndex = file - 'a';
             int rankIndex = rank - '1';
-            Object square = create.invoke(null, fileIndex, rankIndex, false);
-            if (matches(square, fileIndex + 1, rankIndex + 1)) {
-                return square;
+            for (int fileSlot : new int[]{fileIndex, 7 - fileIndex}) {
+                for (int rankSlot : new int[]{rankIndex, 7 - rankIndex}) {
+                    Object square = create.invoke(null, fileSlot, rankSlot, false);
+                    if (matches(square, fileIndex + 1, rankIndex + 1)) {
+                        return square;
+                    }
+                }
             }
-            Object reversed = create.invoke(null, 7 - fileIndex, 7 - rankIndex, false);
-            return matches(reversed, 8 - fileIndex, 8 - rankIndex) ? reversed : null;
+            return null;
         } catch (Throwable throwable) {
             CheesseyInit.e("board square failed " + file + rank, throwable);
             return null;
