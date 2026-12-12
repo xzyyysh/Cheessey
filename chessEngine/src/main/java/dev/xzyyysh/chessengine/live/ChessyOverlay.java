@@ -7,6 +7,8 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -22,6 +24,8 @@ public final class ChessyOverlay {
 
     private static final String BOARD_VIEW = "com.chess.chessboard.view.ChessBoardView";
     private static final String TAG = "cheessy-overlay";
+    private static final int STEPS = 6;
+    private static final long FRAME_MS = 16L;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private ChessyOverlay() {
@@ -63,6 +67,82 @@ public final class ChessyOverlay {
                 }
             }
         });
+    }
+
+    public static boolean play(Activity activity, String move) {
+        return touch(activity, move, true);
+    }
+
+    public static boolean tap(Activity activity, String move) {
+        return touch(activity, move, false);
+    }
+
+    private static boolean touch(Activity activity, String move, boolean drag) {
+        if (activity == null || move == null || move.length() < 4) {
+            return false;
+        }
+        View board = board(activity.getWindow().getDecorView());
+        if (board == null || !board.isShown() || board.getWidth() <= 0 || board.getHeight() <= 0) {
+            return false;
+        }
+        int left = board.getPaddingLeft();
+        int top = board.getPaddingTop();
+        float size = Math.min(board.getWidth() - left - board.getPaddingRight(),
+                board.getHeight() - top - board.getPaddingBottom());
+        if (size <= 0) {
+            return false;
+        }
+        float cell = size / 8f;
+        boolean flip = flipped(board);
+        float fromX = left + (column(move.charAt(0), flip) + 0.5f) * cell;
+        float fromY = top + (row(move.charAt(1), flip) + 0.5f) * cell;
+        float toX = left + (column(move.charAt(2), flip) + 0.5f) * cell;
+        float toY = top + (row(move.charAt(3), flip) + 0.5f) * cell;
+        if (drag) {
+            drag(board, fromX, fromY, toX, toY);
+        } else {
+            tap(board, fromX, fromY);
+            tap(board, toX, toY);
+        }
+        return true;
+    }
+
+    private static void drag(View board, float fromX, float fromY, float toX, float toY) {
+        long start = SystemClock.uptimeMillis();
+        dispatch(board, start, MotionEvent.ACTION_DOWN, fromX, fromY);
+        for (int step = 1; step <= STEPS; step++) {
+            float ratio = step / (float) STEPS;
+            dispatch(board, start + step * FRAME_MS, MotionEvent.ACTION_MOVE,
+                    fromX + (toX - fromX) * ratio, fromY + (toY - fromY) * ratio);
+        }
+        dispatch(board, start + (STEPS + 1) * FRAME_MS, MotionEvent.ACTION_UP, toX, toY);
+    }
+
+    private static void tap(View board, float x, float y) {
+        long now = SystemClock.uptimeMillis();
+        dispatch(board, now, MotionEvent.ACTION_DOWN, x, y);
+        dispatch(board, now + FRAME_MS, MotionEvent.ACTION_UP, x, y);
+    }
+
+    private static void dispatch(View board, long time, int action, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(time, time, action, x, y, 0);
+        try {
+            board.dispatchTouchEvent(event);
+        } catch (Throwable throwable) {
+            CheesseyInit.e("overlay touch failed", throwable);
+        } finally {
+            event.recycle();
+        }
+    }
+
+    private static int column(char file, boolean flip) {
+        int index = file - 'a';
+        return flip ? 7 - index : index;
+    }
+
+    private static int row(char rank, boolean flip) {
+        int index = rank - '1';
+        return flip ? index : 7 - index;
     }
 
     public static boolean flipped(Activity activity) {
@@ -235,8 +315,10 @@ public final class ChessyOverlay {
                 arrow.setColor(color);
                 shaft.setColor(color);
                 drawArrow(canvas, left, top, cell, factor * scale,
-                        column(move.charAt(0), flip), row(move.charAt(1), flip),
-                        column(move.charAt(2), flip), row(move.charAt(3), flip));
+                        ChessyOverlay.column(move.charAt(0), flip),
+                        ChessyOverlay.row(move.charAt(1), flip),
+                        ChessyOverlay.column(move.charAt(2), flip),
+                        ChessyOverlay.row(move.charAt(3), flip));
             }
             canvas.restoreToCount(checkpoint);
         }
@@ -300,14 +382,5 @@ public final class ChessyOverlay {
             return (columns == 2 && rows == 1) || (columns == 1 && rows == 2);
         }
 
-        private static int column(char file, boolean flip) {
-            int index = file - 'a';
-            return flip ? 7 - index : index;
-        }
-
-        private static int row(char rank, boolean flip) {
-            int index = rank - '1';
-            return flip ? index : 7 - index;
-        }
     }
 }

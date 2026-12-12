@@ -58,7 +58,7 @@ public final class ChessyLive {
     private static volatile String lastLine;
     private static volatile List<String> lastArrows;
     private static volatile String lastError;
-    private static volatile Object lastGame;
+
     private static volatile int lastCp;
     private static volatile int lastMate;
     private static volatile int lastDepth;
@@ -93,6 +93,10 @@ public final class ChessyLive {
 
     public static boolean inGame() {
         return target != null;
+    }
+
+    static String currentFen() {
+        return lastFen;
     }
 
     public static Status status() {
@@ -260,7 +264,6 @@ public final class ChessyLive {
         pendingFen = null;
         submittedFen = null;
         analyzing = false;
-        lastGame = null;
         ChessyAutoMove.reset();
     }
 
@@ -456,7 +459,7 @@ public final class ChessyLive {
                 ChessyOverlay.clear(target);
             }
             if (analysis.ok && latest.enabled() && latest.autoMove() && lastPlayerTurn) {
-                ChessyAutoMove.offer(lastGame, fen, analysis.move, latest.autoMoveDelay());
+                ChessyAutoMove.offer(target, fen, analysis.move, latest.autoMoveDelay());
             }
         }
     }
@@ -565,7 +568,6 @@ public final class ChessyLive {
         }
         if (snapshot.game != null) {
             snapshot.moves = moves(snapshot.game);
-            lastGame = snapshot.game;
         }
         return snapshot;
     }
